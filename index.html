@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MD scaling guide</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.45 Arial,sans-serif;color:#15334b;background:#eef3f4;margin:0}main{max-width:1110px;margin:20px auto;padding:32px 42px;background:white}h1{font-size:38px;letter-spacing:-1.4px;margin:6px 0}h2{font-size:21px;margin:22px 0 8px}p{margin:6px 0 12px}small,.small{font-size:14px;color:#496377}strong,b{color:#006b64}header{border-top:5px solid #006f67;padding-top:15px}button{float:right;background:white;color:#145953;border:1px solid #00796e;padding:9px 14px;font-weight:600;cursor:pointer}label{display:block;font-size:14px;font-weight:600}input,select{width:100%;color:inherit;background:#fff;border:1px solid #aac1ca;border-radius:4px;padding:8px;font:16px Arial;margin-top:5px}form>*{min-width:0}section{overflow-x:auto;min-width:0}#results{overflow:visible}input:invalid{border-color:#bc4624}input[type=range]{accent-color:#00766b;padding:0}form,.pair{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:17px 0}.wide{grid-column:span 2}.pair{grid-template-columns:1fr 1fr;gap:28px}.band{padding:20px 22px;background:#102f47;color:white}.band b{color:#8be6d3}.band div{font-size:26px;font-weight:bold}.band p{margin:5px 0 0}table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:9px;text-align:right;border-bottom:1px solid #d7e2e6}th:first-child,td:first-child{text-align:left}th{background:#e6f2f0}#flag{font-size:14px;color:#943e1e;margin-top:12px}svg{width:100%;height:auto}details{margin:15px 0}summary{cursor:pointer;font-weight:bold}footer{border-top:1px solid #bdcfd6;padding-top:10px} [hidden]{display:none!important}
+@media(max-width:760px){main{padding:18px;margin:0}form{grid-template-columns:1fr 1fr}.pair{display:block}h1{font-size:31px}td,th{padding:5px;font-size:13px}}
+@media print{main{margin:0;padding:0}body{background:white;zoom:.78}button,details{display:none}.band{color:#102f47;background:white;padding:4px}.band b{color:#006b64}section{break-inside:avoid}}
+</style><main><header><button onclick="print()">Print scenario</button><small>MOLECULAR DYNAMICS &nbsp; / &nbsp; RUN PLANNER</small><h1>MD scaling guide</h1>
+<p>Estimate a single trajectory from a measured rate. Change the atom count or the wall-time budget to see what fits.</p><p class="small">The defaults are synthetic. Replace the first four fields with one timed run. All calculations stay in your browser.</p><p><a style="color:#006b64" href="https://github.com/ethanholbrook/MD-scaling-guide#contribute-a-benchmark">Contribute a benchmark on GitHub ↗</a></p></header>
+<form id="cfg">
+<label>Pilot atoms (millions)<input id="pilot" type="number" value="2" min=".000001" step="any" required></label>
+<label>Timed steps<input id="steps" type="number" value="1000" min="1" step="1" required></label>
+<label>Loop time (s)<input id="seconds" type="number" value="100" min=".000001" step="any" required></label>
+<label>Pilot nodes<input id="pilotnodes" type="number" value="2" min="1" step="1" required></label>
+<p class="wide" style="grid-column:1/-1"><strong id="rate"></strong></p>
+<label>Timestep (fs)<input type="number" id="dt" value="0.5" min=".000001" step="any" required></label>
+<label>Atoms (millions)<input id="atoms" type="number" value="20" min=".000001" step="any" required></label>
+<label>Physical time (ps)<input id="time" type="number" value="100" min=".000001" step="any" required></label>
+<label>Nodes per run<input id="nodes" type="number" value="16" min="1" step="1" required></label>
+<label>Wall budget (hours)<input id="hours" type="number" value="24" min=".000001" step="any" required></label>
+<label class="wide">Rate retained <b id="pct"></b><input id="retain" type="range" min="5" max="100" step="1" value="75"></label>
+<label>Density (atoms/nm³)<input type="number" id="density" value="100" min=".000001" step="any" required></label>
+<label>Film thickness (nm)<input type="number" id="depth" value="4" min=".000001" step="any" required></label>
+<label class="wide">Frame encoding<select id="format"><option value="24">FP64 positions (24 B/atom)</option><option value="12">FP32 positions (12 B/atom)</option><option value="148">17 FP64 + 3 int32 (148 B/atom)</option><option value="80">17 FP32 + 3 int32 (80 B/atom)</option></select></label>
+<label>Frame interval (ps)<input id="interval" type="number" min=".000001" step="any" value="1" required></label>
+<label>Independent runs<input id="reps" type="number" min="1" step="1" value="1" required></label>
+</form>
+<p id="invalid" hidden>Check the highlighted inputs. Use positive values and whole numbers for nodes and runs.</p>
+<section id="results" aria-live="polite">
+<div class="band"><div id="headline"></div><p id="budget"></p></div>
+<p id="flag"></p><div class="pair"><section><h2 id="front"></h2><svg viewBox="0 0 470 266" id="graph" role="img" aria-label="Physical time versus millions of atoms at fixed node-hours"></svg>
+<p class="small">The solid curve uses your retained rate. The dashed curve uses the full benchmark rate and overlaps the solid curve at 100%. The dot is your requested run. Both axes use logarithmic scales.</p></section>
+<section><h2>Run dimensions and output</h2><table><tbody id="stats"></tbody></table></section></div>
+<div style="overflow-x:auto"><h2>How sensitive is the estimate?</h2><table><thead><tr><th>Rate retained</th><th>Wall hours</th><th>Node-hours</th><th>ps in budget</th><th>Million atoms at target time</th></tr></thead><tbody id="sensitivity"></tbody></table>
+</div><p id="total"></p></section>
+<details><summary>How the estimates work</summary><p>For a pilot run, the measured rate is atoms in millions × timed steps / loop seconds / nodes. Select a similar job, including comparable output and local load. The rate slider applies an additional hypothetical penalty. It is not a measured efficiency or a confidence interval.</p>
+<p>With A million atoms, timestep d fs, time T ps, rate R million atom-steps/s/node and retention f, node-hours = A × T / (3.6 × d × R × f). The graph assumes a continuous duration and constant throughput. Wall time rounds the requested step count up. Frames start at zero and repeat at the specified interval. File sizes use decimal units and exclude headers, restarts, data files and backups.</p>
+</details>
+<footer class="small">Planning estimates only. Check memory on the busiest node, parallel scaling, output volume and scheduler limits independently. A different geometry or force field can change the measured rate.</footer></main>
+<script>
+const $=id=>document.getElementById(id), num=id=>Number($(id).value), fmt=(x,k=2)=>x!==0&&Math.abs(x)<0.01?x.toPrecision(2):x.toLocaleString('en-US',{maximumFractionDigits:k});
+function row(v){return '<tr>'+v.map(x=>'<td>'+x+'</td>').join('')+'</tr>'}
+function update(){
+let valid=$('cfg').checkValidity();$('results').hidden=!valid;$('invalid').hidden=valid;if(!valid)return;
+let A=num('atoms'),T=num('time'),N=num('nodes'),H=num('hours'),D=num('dt'),R=num('pilot')*num('steps')/num('seconds')/num('pilotnodes'),f=num('retain')/100,S=Math.ceil(T*1000/D),cost=A*S/R/3600,cap=N*H*3.6*D*R,ps=cap*f/A,limit=cap*f/T;
+$('pct').textContent=fmt(f*100)+'%';
+$('headline').textContent=fmt(cost/f/N)+' wall hours for '+fmt(T)+' ps  /  '+fmt(cost/f)+' node-hours';
+$('budget').innerHTML='At '+fmt(N)+' nodes for '+fmt(H)+' hours, the model allows <b>'+fmt(ps)+' ps</b> at this size, or <b>'+fmt(limit)+' million atoms</b> at the target time.';
+$('rate').textContent=fmt(R,4)+' million atom-steps/s/node at '+fmt(num('pilot')*1e6/num('pilotnodes'),0)+' atoms/node';
+let warn=[];
+if(N!==num('pilotnodes'))warn.push('The node count differs from your pilot.');
+$('flag').textContent=warn.join(' ')+' Compute-only estimate. Memory fit is unverified.';
+let V=A*1e6/num('density'),L=Math.sqrt(V/num('depth')),frames=Math.floor(T/num('interval')+1e-9)+1,G=A*num('format')/1000,reps=num('reps'),size=g=>g>=1000?fmt(g/1000,3)+' TB':fmt(g,3)+' GB';
+$('stats').innerHTML=[['Cube edge',fmt(Math.cbrt(V))+' nm'],['Square film edge',fmt(L)+' nm'],['2:1 strip (nm)',fmt(L*Math.SQRT2)+' × '+fmt(L/Math.SQRT2)],['Atoms per node',fmt(A*1e6/N,0)],['Integration steps',fmt(S)],['Frames including initial',fmt(frames)],['One frame',size(G)],['Trajectory per run',size(G*frames)]].map(row).join('');
+$('total').textContent='Campaign total for '+reps+' run(s): '+fmt(cost/f*reps)+' node-hours and '+size(G*frames*reps)+' of trajectories, before backups.';
+$('sensitivity').innerHTML=[...new Set([1,.75,.5,f])].sort((a,b)=>b-a).map(g=>row([fmt(100*g)+'%',fmt(cost/g/N),fmt(cost/g),fmt(cap*g/A),fmt(cap*g/T)])).join('');
+let lo=Math.floor(Math.log10(Math.min(A,limit)))-.35,hi=Math.ceil(Math.log10(Math.max(A,limit)))+.35;if(hi-lo<2){lo-=.7;hi+=.7}
+let low=Math.log10(cap*f)-hi,high=Math.log10(cap)-lo,x=v=>81+367*(Math.log10(v)-lo)/(hi-lo),y=v=>215-178*(Math.log10(v)-low)/(high-low);
+let svg='<g font-family="Arial" font-size="13" fill="#19394f"><text x="81" y="19">Physical time (ps)</text><text x="263" y="262" text-anchor="middle">Atoms (millions)</text>';
+for(let i=Math.ceil(lo);i<=hi;i+=Math.ceil((hi-lo)/5))svg+='<path stroke="#dbe4e8" d="M'+x(10**i)+' 37v178"/><text x="'+x(10**i)+'" y="235" text-anchor="middle">'+fmt(10**i)+'</text>';
+for(let i=Math.ceil(low);i<=high;i+=Math.ceil((high-low)/5))svg+='<path stroke="#dbe4e8" d="M81 '+y(10**i)+'h367"/><text x="75" y="'+(y(10**i)+4)+'" text-anchor="end">'+fmt(10**i)+'</text>';
+for(let g of [1,f])svg+='<path stroke="'+(g===f?'#00766b':'#8295aa')+'" stroke-width="3" stroke-dasharray="'+(g===f?'none':'6 5')+'" d="M81 '+y(cap*g/10**lo)+'L448 '+y(cap*g/10**hi)+'"/>';
+$('graph').innerHTML=svg+'<circle cx="'+x(A)+'" cy="'+y(T)+'" r="6" stroke="white" stroke-width="2" fill="#c44e1c"/></g>';
+}
+$('cfg').oninput=update;
+$('cfg').onsubmit=e=>e.preventDefault();
+update()
+</script></html>
