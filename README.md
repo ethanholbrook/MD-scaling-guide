@@ -1,20 +1,30 @@
 # MD scaling guide
 
-How many atoms can you simulate in a day? Start with a short run on your hardware and use the [calculator](https://ethanholbrook.github.io/md-scaling-guide/) to estimate wall time, node-hours, physical time and trajectory storage.
+[Open the interactive plot](https://ethanholbrook.github.io/md-scaling-guide/) to compare how many timesteps two potential and hardware combinations can run in a wall-time budget. Open `index.html` locally for offline use.
 
-## Try the calculator
+1. Choose a potential and hardware for each line. Each rate is in **million atom-timesteps per second** for the selected allocation.
+2. Set the wall hours. Click or drag across the plot, or enter an atom count in millions. Points below a line fit its compute budget. Memory and scaling limits can rule out points inside that region.
+3. Switch to physical time to enter a timestep in fs for each setup. The default is illustrative. Use your system’s physical mapping for reduced units.
+4. Choose **Custom run** to use your own aggregate rate. For 2 million atoms over 1,000 steps in 100 seconds, enter 20 and keep allocation copies at one. No data is uploaded.
 
-For offline use, download or clone this repository and open `index.html` in a browser. Everything runs locally. The defaults are synthetic. No measured benchmarks are bundled yet.
+## Reference measurements
 
-1. Enter the pilot atom count **in millions**, timed steps, loop time in seconds and allocated nodes. For LAMMPS, use one matching `Loop time` line and the node count from your job allocation.
-2. Set the target timestep in femtoseconds, atom count, duration in picoseconds, nodes and wall budget. Adjust density and thickness to convert atom counts into cube and film dimensions.
-3. Compare the orange target with the solid curve. Points below the curve fit the compute budget under the chosen assumptions. Check memory separately.
+The [LAMMPS performance dashboard](https://dashboard.lammps.org/performance.html) supplies the following snapshot. Rates are in million atom-timesteps/s. Source values can change nightly.
 
-For example, 2 million atoms over 1,000 steps in 100 seconds on 2 nodes gives **10 million atom-steps/s/node**. At 75% of that rate, 20 million atoms for 100 ps at 0.5 fs takes **9.26 hours on 16 nodes** (148.15 node-hours).
+| Potential | V100 rate | GPU test atoms | Dual Xeon rate | CPU test atoms |
+|---|---:|---:|---:|---:|
+| EAM | 93.72 | 8,192,000 | 22.65 | 256,000 |
+| ReaxFF | 3.028 | 259,840 | 0.3533 | 129,920 |
+| Tersoff | 277.3 | 8,192,000 | 21.14 | 256,000 |
+| Lennard-Jones | 151.5 | 8,192,000 | 59.54 | 256,000 |
 
-The retained rate is a scenario you choose. Match the potential, hardware, precision, workload, output frequency and atoms per node as closely as possible. Rerun a pilot if any of these change substantially. A short timing block can miss neighbor rebuilds, charge equilibration variability or output costs.
+- 16 Dec 2026, `43bce186fd` — one NVIDIA V100-SXM2 16 GB, best of concurrent single-GPU runs, 1 × 4 layout, `{eam,reaxff,tersoff,lj}-large-double-kokkos-cuda-half`.
+- 14 Dec 2026, `e6dfbdf57f` — two Intel Xeon Gold 6248 sockets, 40 × 1 layout, `{eam,reaxff,tersoff,lj}-gcc-2socket`.
+
+These runs differ in problem size and software. They illustrate throughput for specific workloads. Validate projections with a pilot using similar atoms per device, force field, precision, neighbor settings and output cadence.
 
 ## Contribute a benchmark
+
 
 Use [contribution_template.csv](contribution_template.csv) for any MD engine. Each row represents one measured timing block. Keep projections separate.
 
@@ -34,6 +44,6 @@ The script reads positive-duration loop summaries in file order. It leaves paths
 
 ## Units and assumptions
 
-Rate = million atoms × timed steps ÷ loop seconds ÷ nodes. Target steps = physical time (ps) × 1,000 ÷ timestep (fs), rounded up. Node-hours = million atoms × target steps ÷ retained rate ÷ 3,600.
+Multiply the reference rate by the number of hardware units for ideal linear scaling. Divide the resulting million atom-timesteps/s by millions of atoms to get steps/s. Multiply by wall seconds and round down to complete steps. Physical time in ps equals steps × timestep in fs ÷ 1,000.
 
-Storage counts an initial frame and each subsequent scheduled frame. Binary payload estimates exclude headers, topology, restarts and compression. Text dumps can differ substantially. Measure a representative frame for file-system planning.
+The graph assumes continuous progress and constant throughput. Storage uses decimal GB for the specified number of binary frames, excluding headers, topology, restarts and compression.
