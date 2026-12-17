@@ -1,66 +1,190 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MD scaling guide</title>
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MD scaling guide · Accessible simulation size</title>
 <style>
-*{box-sizing:border-box}body{font:16px/1.45 Arial,sans-serif;color:#15334b;background:#eef3f4;margin:0}main{max-width:1110px;margin:20px auto;padding:32px 42px;background:white}h1{font-size:38px;letter-spacing:-1.4px;margin:6px 0}h2{font-size:21px;margin:22px 0 8px}p{margin:6px 0 12px}small,.small{font-size:14px;color:#496377}strong,b{color:#006b64}header{border-top:5px solid #006f67;padding-top:15px}button{float:right;background:white;color:#145953;border:1px solid #00796e;padding:9px 14px;font-weight:600;cursor:pointer}label{display:block;font-size:14px;font-weight:600}input,select{width:100%;color:inherit;background:#fff;border:1px solid #aac1ca;border-radius:4px;padding:8px;font:16px Arial;margin-top:5px}form>*{min-width:0}section{overflow-x:auto;min-width:0}#results{overflow:visible}input:invalid{border-color:#bc4624}input[type=range]{accent-color:#00766b;padding:0}form,.pair{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:17px 0}.wide{grid-column:span 2}.pair{grid-template-columns:1fr 1fr;gap:28px}.band{padding:20px 22px;background:#102f47;color:white}.band b{color:#8be6d3}.band div{font-size:26px;font-weight:bold}.band p{margin:5px 0 0}table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:9px;text-align:right;border-bottom:1px solid #d7e2e6}th:first-child,td:first-child{text-align:left}th{background:#e6f2f0}#flag{font-size:14px;color:#943e1e;margin-top:12px}svg{width:100%;height:auto}details{margin:15px 0}summary{cursor:pointer;font-weight:bold}footer{border-top:1px solid #bdcfd6;padding-top:10px} [hidden]{display:none!important}
-@media(max-width:760px){main{padding:18px;margin:0}form{grid-template-columns:1fr 1fr}.pair{display:block}h1{font-size:31px}td,th{padding:5px;font-size:13px}}
-@media print{main{margin:0;padding:0}body{background:white;zoom:.78}button,details{display:none}.band{color:#102f47;background:white;padding:4px}.band b{color:#006b64}section{break-inside:avoid}}
-</style><main><header><button onclick="print()">Print scenario</button><small>MOLECULAR DYNAMICS &nbsp; / &nbsp; RUN PLANNER</small><h1>MD scaling guide</h1>
-<p>Estimate a single trajectory from a measured rate. Change the atom count or the wall-time budget to see what fits.</p><p class="small">The defaults are synthetic. Replace the first four fields with one timed run. All calculations stay in your browser.</p><p><a style="color:#006b64" href="https://github.com/ethanholbrook/MD-scaling-guide#contribute-a-benchmark">Contribute a benchmark on GitHub ↗</a></p></header>
-<form id="cfg">
-<label>Pilot atoms (millions)<input id="pilot" type="number" value="2" min=".000001" step="any" required></label>
-<label>Timed steps<input id="steps" type="number" value="1000" min="1" step="1" required></label>
-<label>Loop time (s)<input id="seconds" type="number" value="100" min=".000001" step="any" required></label>
-<label>Pilot nodes<input id="pilotnodes" type="number" value="2" min="1" step="1" required></label>
-<p class="wide" style="grid-column:1/-1"><strong id="rate"></strong></p>
-<label>Timestep (fs)<input type="number" id="dt" value="0.5" min=".000001" step="any" required></label>
-<label>Atoms (millions)<input id="atoms" type="number" value="20" min=".000001" step="any" required></label>
-<label>Physical time (ps)<input id="time" type="number" value="100" min=".000001" step="any" required></label>
-<label>Nodes per run<input id="nodes" type="number" value="16" min="1" step="1" required></label>
-<label>Wall budget (hours)<input id="hours" type="number" value="24" min=".000001" step="any" required></label>
-<label class="wide">Rate retained <b id="pct"></b><input id="retain" type="range" min="5" max="100" step="1" value="75"></label>
-<label>Density (atoms/nm³)<input type="number" id="density" value="100" min=".000001" step="any" required></label>
-<label>Film thickness (nm)<input type="number" id="depth" value="4" min=".000001" step="any" required></label>
-<label class="wide">Frame encoding<select id="format"><option value="24">FP64 positions (24 B/atom)</option><option value="12">FP32 positions (12 B/atom)</option><option value="148">17 FP64 + 3 int32 (148 B/atom)</option><option value="80">17 FP32 + 3 int32 (80 B/atom)</option></select></label>
-<label>Frame interval (ps)<input id="interval" type="number" min=".000001" step="any" value="1" required></label>
-<label>Independent runs<input id="reps" type="number" min="1" step="1" value="1" required></label>
-</form>
-<p id="invalid" hidden>Check the highlighted inputs. Use positive values and whole numbers for nodes and runs.</p>
-<section id="results" aria-live="polite">
-<div class="band"><div id="headline"></div><p id="budget"></p></div>
-<p id="flag"></p><div class="pair"><section><h2 id="front"></h2><svg viewBox="0 0 470 266" id="graph" role="img" aria-label="Physical time versus millions of atoms at fixed node-hours"></svg>
-<p class="small">The solid curve uses your retained rate. The dashed curve uses the full benchmark rate and overlaps the solid curve at 100%. The dot is your requested run. Both axes use logarithmic scales.</p></section>
-<section><h2>Run dimensions and output</h2><table><tbody id="stats"></tbody></table></section></div>
-<div style="overflow-x:auto"><h2>How sensitive is the estimate?</h2><table><thead><tr><th>Rate retained</th><th>Wall hours</th><th>Node-hours</th><th>ps in budget</th><th>Million atoms at target time</th></tr></thead><tbody id="sensitivity"></tbody></table>
-</div><p id="total"></p></section>
-<details><summary>How the estimates work</summary><p>For a pilot run, the measured rate is atoms in millions × timed steps / loop seconds / nodes. Select a similar job, including comparable output and local load. The rate slider applies an additional hypothetical penalty. It is not a measured efficiency or a confidence interval.</p>
-<p>With A million atoms, timestep d fs, time T ps, rate R million atom-steps/s/node and retention f, node-hours = A × T / (3.6 × d × R × f). The graph assumes a continuous duration and constant throughput. Wall time rounds the requested step count up. Frames start at zero and repeat at the specified interval. File sizes use decimal units and exclude headers, restarts, data files and backups.</p>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7f9;color:#172e42;font:16px/1.48 system-ui,sans-serif}
+main{max-width:1230px;padding:28px;margin:auto}
+header,.line,.bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{border-bottom:1px solid #cedbe0;padding-bottom:18px}
+a{color:#086664;text-underline-offset:3px}
+header strong,.tag{font-size:12px;font-weight:750;letter-spacing:1.5px;text-transform:uppercase}
+h1{font-size:clamp(28px,4vw,43px);letter-spacing:-.045em;margin:26px 0 5px;line-height:1.15}
+h2{font-size:18px;margin:0;letter-spacing:-.02em}
+p{margin:6px 0 14px}
+small,.note,summary{font-size:14px;color:#506477}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;margin:22px 0}
+article,.card,details{border:1px solid #d6dfe4;border-radius:14px;background:white;padding:20px;min-width:0}
+article{display:flex;flex-direction:column;justify-content:space-between}
+aside{display:grid;gap:14px}
+.card{border-top:4px solid var(--ink);padding:16px}
+.card h2,.rate{color:var(--ink)}
+label{display:block;font-weight:600;font-size:13px;margin-top:10px}
+input,select{margin-top:4px;width:100%;font:inherit;font-size:15px;font-weight:450;padding:8px;color:#183247;border:1px solid #b8c8d2;background:white;border-radius:6px;min-width:0}
+input:invalid{border-color:#c44412}
+.bar{justify-content:start;gap:12px}
+.bar label{flex:1;min-width:116px;margin:0}
+.rate{font-size:23px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:12px}
+small{display:block;font-size:13px}
+svg{display:block;width:100%;touch-action:pan-y;cursor:crosshair;margin:12px 0}
+.output{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.result{padding:12px;background:#f1f5f7;border-radius:9px;overflow-wrap:anywhere}
+.result strong{font-size:clamp(16px,2vw,23px);display:block;letter-spacing:-.025em}
+summary{font-weight:650;cursor:pointer}
+details{margin:14px 0}
+details p:last-child{margin-bottom:0}
+[hidden]{display:none!important}
+@media(max-width:920px){.layout{grid-template-columns:1fr}aside{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:14px}article{padding:12px}}
+@media(max-width:600px){aside{grid-template-columns:1fr}.bar{gap:8px}.bar label{min-width:95px}.output{gap:6px}.result{padding:9px}header{font-size:14px}}
+</style>
+<main>
+<header><strong>MD scaling guide</strong><a href="https://github.com/ethanholbrook/MD-scaling-guide#contribute-a-benchmark">Contribute a benchmark ↗</a></header>
+<h1>How much can you simulate?</h1>
+<p>Compare two potential and hardware combinations. Each line shows how far a simulation can run within your wall-time budget.</p>
+<div class="layout">
+<article>
+<div class="bar">
+<label>Wall hours<input id="hours" type="number" value="24" min=".000001" max="1000000" step="any" required></label>
+<label>Atoms (millions)<input id="atoms" type="number" value="1" min=".000001" max="1000000" step="any" required></label>
+<label>Vertical axis<select id="axis"><option>Timesteps</option><option>Physical time (ps)</option></select></label>
+</div>
+<p id="error" role="alert" hidden>Check the highlighted fields. Enter positive values and whole counts for hardware units.</p>
+<small id="timeHint" hidden>Set the timestep for each setup. The default 1 fs is illustrative. Reduced units require a physical mapping.</small>
+<div id="plot">
+<svg id="chart" role="img" aria-label="Timesteps versus atom count"></svg>
+<small>Click or drag to select a size. Both axes are logarithmic. Points below a line fit its compute budget. Memory limits can reduce the usable range.</small>
+</div>
+<div id="readout" aria-live="polite">
+<h2 id="caption" style="margin-top:18px"></h2>
+<div class="output"></div>
+</div>
+</article>
+<aside></aside>
+</div>
+<p class="note"><b>Planning estimates.</b> The rates come from different LAMMPS workloads and system sizes. Each curve assumes constant throughput as atom count changes. Additional hardware units assume perfect scaling. Check memory and run a short test on your target system.</p>
+<details><summary>Benchmark sources and calculation</summary>
+<p>Rates are a snapshot of the <a href="https://dashboard.lammps.org/performance.html">LAMMPS performance dashboard</a>. The V100 numbers are the best of concurrent single-GPU runs, not the sum of four GPUs. The Xeon numbers cover both sockets together.</p>
+<p>GPU · 16 Dec 2026 · 43bce186fd · Tesla V100-SXM2 16 GB · Kokkos CUDA, double precision, half neighbor lists, 1 × 4 layout. CPU · 14 Dec 2026 · e6dfbdf57f · two Xeon Gold 6248 CPUs, GCC, 40 × 1 layout. Benchmark IDs appear under each rate. Implementations and atom counts differ, so these comparisons include more than hardware effects.</p>
+<p>One atom-timestep advances one atom by one integration step. Divide the total atom-timesteps per second by the requested atom count for steps/s. Multiply by wall seconds and round down for complete steps. Curves show continuous estimates. Physical time in ps equals complete steps × timestep in fs ÷ 1,000. Set each timestep for your own system. The illustrative defaults do not come from the benchmarks. Reduced units require a physical mapping.</p>
+<p>For a custom run, divide atoms in millions × timed steps by loop seconds. Enter that rate for the entire tested allocation and leave copies at one to use it directly.</p>
 </details>
-<footer class="small">Planning estimates only. Check memory on the busiest node, parallel scaling, output volume and scheduler limits independently. A different geometry or force field can change the measured rate.</footer></main>
+<details><summary>Geometry and trajectory storage</summary>
+<div class="bar" style="margin-top:12px">
+<label>Density (atoms/nm³)<input id="rho" type="number" min=".000001" value="100" step="any" required></label>
+<label>Film depth (nm)<input id="depth" type="number" min=".000001" value="4" step="any" required></label>
+<label>Saved frames<input id="frames" type="number" min="1" value="101" required></label>
+<label>Frame payload<select id="bytes"><option value="24">FP64 positions</option><option value="12">FP32 positions</option><option value="148">17 doubles + 3 int32</option><option value="80">17 floats + 3 int32</option></select></label>
+</div><p id="storage"></p>
+</details>
+</main>
 <script>
-const $=id=>document.getElementById(id), num=id=>Number($(id).value), fmt=(x,k=2)=>x!==0&&Math.abs(x)<0.01?x.toPrecision(2):x.toLocaleString('en-US',{maximumFractionDigits:k});
-function row(v){return '<tr>'+v.map(x=>'<td>'+x+'</td>').join('')+'</tr>'}
-function update(){
-let valid=$('cfg').checkValidity();$('results').hidden=!valid;$('invalid').hidden=valid;if(!valid)return;
-let A=num('atoms'),T=num('time'),N=num('nodes'),H=num('hours'),D=num('dt'),R=num('pilot')*num('steps')/num('seconds')/num('pilotnodes'),f=num('retain')/100,S=Math.ceil(T*1000/D),cost=A*S/R/3600,cap=N*H*3.6*D*R,ps=cap*f/A,limit=cap*f/T;
-$('pct').textContent=fmt(f*100)+'%';
-$('headline').textContent=fmt(cost/f/N)+' wall hours for '+fmt(T)+' ps  /  '+fmt(cost/f)+' node-hours';
-$('budget').innerHTML='At '+fmt(N)+' nodes for '+fmt(H)+' hours, the model allows <b>'+fmt(ps)+' ps</b> at this size, or <b>'+fmt(limit)+' million atoms</b> at the target time.';
-$('rate').textContent=fmt(R,4)+' million atom-steps/s/node at '+fmt(num('pilot')*1e6/num('pilotnodes'),0)+' atoms/node';
-let warn=[];
-if(N!==num('pilotnodes'))warn.push('The node count differs from your pilot.');
-$('flag').textContent=warn.join(' ')+' Compute-only estimate. Memory fit is unverified.';
-let V=A*1e6/num('density'),L=Math.sqrt(V/num('depth')),frames=Math.floor(T/num('interval')+1e-9)+1,G=A*num('format')/1000,reps=num('reps'),size=g=>g>=1000?fmt(g/1000,3)+' TB':fmt(g,3)+' GB';
-$('stats').innerHTML=[['Cube edge',fmt(Math.cbrt(V))+' nm'],['Square film edge',fmt(L)+' nm'],['2:1 strip (nm)',fmt(L*Math.SQRT2)+' × '+fmt(L/Math.SQRT2)],['Atoms per node',fmt(A*1e6/N,0)],['Integration steps',fmt(S)],['Frames including initial',fmt(frames)],['One frame',size(G)],['Trajectory per run',size(G*frames)]].map(row).join('');
-$('total').textContent='Campaign total for '+reps+' run(s): '+fmt(cost/f*reps)+' node-hours and '+size(G*frames*reps)+' of trajectories, before backups.';
-$('sensitivity').innerHTML=[...new Set([1,.75,.5,f])].sort((a,b)=>b-a).map(g=>row([fmt(100*g)+'%',fmt(cost/g/N),fmt(cost/g),fmt(cap*g/A),fmt(cap*g/T)])).join('');
-let lo=Math.floor(Math.log10(Math.min(A,limit)))-.35,hi=Math.ceil(Math.log10(Math.max(A,limit)))+.35;if(hi-lo<2){lo-=.7;hi+=.7}
-let low=Math.log10(cap*f)-hi,high=Math.log10(cap)-lo,x=v=>81+367*(Math.log10(v)-lo)/(hi-lo),y=v=>215-178*(Math.log10(v)-low)/(high-low);
-let svg='<g font-family="Arial" font-size="13" fill="#19394f"><text x="81" y="19">Physical time (ps)</text><text x="263" y="262" text-anchor="middle">Atoms (millions)</text>';
-for(let i=Math.ceil(lo);i<=hi;i+=Math.ceil((hi-lo)/5))svg+='<path stroke="#dbe4e8" d="M'+x(10**i)+' 37v178"/><text x="'+x(10**i)+'" y="235" text-anchor="middle">'+fmt(10**i)+'</text>';
-for(let i=Math.ceil(low);i<=high;i+=Math.ceil((high-low)/5))svg+='<path stroke="#dbe4e8" d="M81 '+y(10**i)+'h367"/><text x="75" y="'+(y(10**i)+4)+'" text-anchor="end">'+fmt(10**i)+'</text>';
-for(let g of [1,f])svg+='<path stroke="'+(g===f?'#00766b':'#8295aa')+'" stroke-width="3" stroke-dasharray="'+(g===f?'none':'6 5')+'" d="M81 '+y(cap*g/10**lo)+'L448 '+y(cap*g/10**hi)+'"/>';
-$('graph').innerHTML=svg+'<circle cx="'+x(A)+'" cy="'+y(T)+'" r="6" stroke="white" stroke-width="2" fill="#c44e1c"/></g>';
+const $ = id => document.getElementById(id);
+const value = id => Number($(id).value);
+const fmt = n => n && n < .001 ? n.toExponential(2) : n.toLocaleString('en-US',{maximumSignificantDigits:4});
+const compact = n => n >= 1e9 ? fmt(n/1e9)+'B' : n >= 1e6 ? fmt(n/1e6)+'M' : n >= 1e3 ? fmt(n/1e3)+'k' : fmt(n);
+const colors = ['#00746b','#aa4719'];
+// Dashboard entries: million atom-timesteps/s, benchmark atoms
+const data = {
+  EAM: [[93.72,8192000],[22.65,256000]],
+  ReaxFF: [[3.028,259840],[.3533,129920]],
+  Tersoff: [[277.3,8192000],[21.14,256000]],
+  'Lennard-Jones': [[151.5,8192000],[59.54,256000]]
+};
+const names = ['A','B'];
+names.forEach((name,i)=>{
+  document.querySelector('aside').insertAdjacentHTML('beforeend',`
+    <section class="card" style="--ink:${colors[i]}">
+    <h2>${name} &nbsp; ${i?'Dashed':'Solid'} line</h2>
+    <label>Potential<select id="p${i}">${Object.keys(data).map(p=>'<option>'+p+'</option>').join('')}<option>Custom run</option></select></label>
+    <label id="hw${i}">Hardware<select id="h${i}"><option value="0">NVIDIA V100 · 1 GPU</option><option value="1">Xeon Gold 6248 · 2 sockets</option></select></label>
+    <label hidden id="custom${i}">Million atom-timesteps/s per run<input id="r${i}" type="number" value="10" min="0.000001" max="1e9" step="any" required></label>
+    <div class="bar" style="margin-top:10px">
+    <label><span id="unit${i}"></span><input type="number" id="n${i}" min="1" max="1000000" value="1" required></label>
+    <label hidden id="dtbox${i}">Timestep (fs)<input id="dt${i}" type="number" min=".000001" max="10000" step="any" value="1" required></label>
+    </div>
+    <div class="rate" id="rate${i}"></div><small>million atom-timesteps/s total</small>
+    <small id="source${i}" style="margin-top:9px;overflow-wrap:anywhere"></small></section>`);
+});
+$('h1').value=1;
+const chart=$('chart');
+let range;
+function read(i,physical){
+  const p=$('p'+i).value, h=value('h'+i), custom=!data[p], copies=value('n'+i);
+  $('hw'+i).hidden=custom;
+  $('custom'+i).hidden=$('r'+i).disabled=!custom;
+  $('dtbox'+i).hidden=$('dt'+i).disabled=!physical;
+  $('unit'+i).textContent=custom?'Allocation copies':h?'Dual-socket nodes':'GPUs';
+  const [base,size]=custom?[value('r'+i),0]:data[p][h];
+  const rate=base*copies;
+  $('rate'+i).textContent=Number.isFinite(rate)&&rate>0?fmt(rate):'—';
+  const key=p==='Lennard-Jones'?'lj':p.toLowerCase();
+  $('source'+i).textContent=custom?'User-supplied throughput':fmt(base)+' per '+(h?'node':'GPU')+' at '+size.toLocaleString('en-US')+' atoms · '+key+(h?'-gcc-2socket':'-large-double-kokkos-cuda-half');
+  return {rate,dt:physical?value('dt'+i)/1000:1,label:nameFor(i,p,custom,h)};
 }
-$('cfg').oninput=update;
-$('cfg').onsubmit=e=>e.preventDefault();
-update()
-</script></html>
+function nameFor(i,p,custom,h){
+  return names[i]+' · '+p+(custom?'':h?' / Xeon':' / V100');
+}
+function update(){
+  const physical=$('axis').selectedIndex===1, unit=physical?'ps':'steps';
+  $('timeHint').hidden=!physical;
+  const runs=names.map((_,i)=>read(i,physical));
+  const valid=!document.querySelector('.layout input:invalid');
+  $('plot').hidden=$('readout').hidden=!valid;
+  $('error').hidden=valid;
+  const atoms=value('atoms')*1e6, volume=atoms/value('rho');
+  $('storage').textContent=document.querySelector('details input:invalid')||!$('atoms').validity.valid?'Check the size and geometry inputs.':
+    'Cube edge '+fmt(Math.cbrt(volume))+' nm · square film edge '+fmt(Math.sqrt(volume/value('depth')))+' nm · '+fmt(atoms*value('bytes')*value('frames')/1e9)+' GB before headers and compression.';
+  if(!valid)return;
+  const seconds=value('hours')*3600;
+  $('caption').textContent=compact(atoms)+' atoms in '+fmt(value('hours'))+' wall hours';
+  document.querySelector('.output').innerHTML=runs.map(({rate,dt,label},i)=>{
+    const speed=rate*1e6/atoms, steps=Math.floor(rate*1e6*seconds/atoms);
+    return `<div class="result"><small>${label}</small><strong style="color:${colors[i]}">${physical?fmt(steps*dt):steps.toLocaleString('en-US')} ${unit}</strong><small>${fmt(speed)} steps/s</small></div>`;
+  }).join('');
+  draw(runs.map(r=>r.rate*1e6*seconds*r.dt),atoms,physical);
+}
+function draw(budget,atoms,physical){
+  const width=Math.max(300,chart.clientWidth), height=width<500?310:370;
+  const left=62,right=width-26,top=42,bottom=height-52;
+  const lo=Math.min(4,Math.floor(Math.log10(atoms))),hi=Math.max(9,Math.ceil(Math.log10(atoms)));
+  const low=Math.floor(Math.log10(Math.min(...budget))-hi), high=Math.ceil(Math.log10(Math.max(...budget))-lo);
+  range={left,right,lo,hi,width};
+  const x=n=>left+(Math.log10(n)-lo)/(hi-lo)*(right-left);
+  const y=n=>bottom-(Math.log10(n)-low)/(high-low)*(bottom-top);
+  const label=physical?'Physical time (ps)':'Timesteps';
+  chart.setAttribute('viewBox',`0 0 ${width} ${height}`);
+  chart.setAttribute('aria-label',label+' versus atoms for setups A and B');
+  let svg=`<g font-family="system-ui" font-size="12" fill="#475e70"><text x="0" y="18" font-weight="600">${label}</text><text x="${(left+right)/2}" y="${height-5}" text-anchor="middle">Atoms</text>`;
+  for(let i=lo;i<=hi;i+=Math.ceil((hi-lo)*41/(right-left))){
+    const u=x(10**i);
+    svg+=`<path stroke="#e1e7eb" d="M${u} ${top}V${bottom}"/><text text-anchor="middle" x="${u}" y="${bottom+20}">${compact(10**i)}</text>`;
+  }
+  for(let i=low;i<=high;i+=Math.ceil((high-low)/8)){
+    const v=y(10**i);
+    svg+=`<path stroke="#e1e7eb" d="M${left} ${v}H${right}"/><text text-anchor="end" x="${left-7}" y="${v+4}">${i<-2||i>11?'1e'+i:compact(10**i)}</text>`;
+  }
+  svg+=`<path d="M${x(atoms)} ${top}V${bottom}" stroke="#4c6070" stroke-dasharray="3 3"/><text x="${x(atoms)}" y="34" text-anchor="middle">${compact(atoms)}</text>`;
+  budget.forEach((b,i)=>{
+    const start=y(b/10**lo),end=y(b/10**hi);
+    svg+=`<path fill="${colors[i]}" opacity=".055" d="M${left} ${start}L${right} ${end}V${bottom}H${left}Z"/>
+    <path stroke="${colors[i]}" stroke-width="3" stroke-dasharray="${i?'8 5':'none'}" d="M${left} ${start}L${right} ${end}"/>
+    <circle cx="${x(atoms)}" cy="${y(b/atoms)}" r="${i?4:7}" stroke="white" stroke-width="1.5" fill="${colors[i]}"/>`;
+  });
+  chart.innerHTML=svg+'</g>';
+}
+function selectSize(e){
+  const box=chart.getBoundingClientRect(),{left,right,width,lo,hi}=range;
+  const fraction=((e.clientX-box.left)*width/box.width-left)/(right-left);
+  const n=10**(lo+Math.max(0,Math.min(1,fraction))*(hi-lo));
+  $('atoms').value=Math.round(Number(n.toPrecision(3)))/1e6;
+  update();
+}
+chart.onpointerdown=e=>{chart.setPointerCapture(e.pointerId);selectSize(e)};
+chart.onpointermove=e=>{if(chart.hasPointerCapture(e.pointerId))selectSize(e)};
+document.addEventListener('input',update);
+window.addEventListener('resize',update);
+update();
+</script>
+</html>
